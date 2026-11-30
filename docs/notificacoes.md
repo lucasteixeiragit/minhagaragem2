@@ -22,12 +22,54 @@ Saída esperada:
 ```
 🔄 Conectando ao MongoDB...
 ✅ Conectado ao MongoDB com sucesso!
-🔔 Verificando manutenções próximas...
+🔔 Verificando manutenções próximas... (forçar: não, reenvio a cada 7 dias)
 ✅ Verificação concluída.
 ⏳ Aguardando 10s para o envio dos e-mails...
 ✅ Desconectado do MongoDB
 🏁 Script finalizado.
 ```
+
+## Opções
+
+| Comando | Efeito |
+|---|---|
+| `npm run notificar` | Igual ao cron: respeita a deduplicação |
+| `npm run notificar -- --forcar` | Reenvia tudo, mesmo com notificação pendente |
+| `npm run notificar -- --dias=3` | Muda o intervalo de reenvio para 3 dias |
+| `npm run notificar -- --forcar --dias=1` | Combina as duas |
+
+Use `--forcar` quando quiser testar o e-mail sem esperar o intervalo nem
+alterar dados no banco.
+
+## Quando o e-mail é reenviado
+
+Uma notificação pendente não bloqueia o envio para sempre. O sistema reenvia
+em duas situações, decididas por `Notificacao.deveReenviar()`:
+
+**REGRA A — intervalo.** Passaram 7 dias desde o último envio (configurável
+com `--dias=N`). O padrão de 7 dias vale também para o cron.
+
+**REGRA B — piora de status.** O status atual é mais grave que o status do
+último envio, na ordem `alerta < urgente < atrasada`. Vale mesmo dentro do
+intervalo.
+
+Fora dessas duas, o envio é bloqueado e o script informa o motivo:
+
+```
+· Troca de óleo do motor: sem reenvio (enviado há 0 dia(s), sem piora de status)
+· Troca de óleo do motor: reenviando (status piorou de alerta para atrasada)
+· Troca de óleo do motor: reenvio forçado
+```
+
+Os campos que sustentam isso ficam na coleção `notificacoes`:
+
+| Campo | Papel |
+|---|---|
+| `ultimoEnvioEm` | data do último e-mail enviado |
+| `statusNoEnvio` | status no momento do último envio |
+
+Notificação criada antes desses campos existir é tratada como nunca enviada,
+para o usuário voltar a receber lembrete.
 
 ## Como rodar no servidor
 

@@ -9,7 +9,10 @@ const COLECAO = 'notificacoes';
 
 class Notificacao {
     // Cria uma notificação
-    static async criarNotificacao({ usuarioId, veiculoId, tipo, mensagem, dataVencimento }) {
+    // ultimoEnvioEm e statusNoEnvio são gravados já na criação porque a
+    // criação sempre dispara um e-mail em seguida (ver notificacaoService.js).
+    // LIDOS POR: deveReenviar(), que decide o reenvio nos dias seguintes.
+    static async criarNotificacao({ usuarioId, veiculoId, tipo, mensagem, dataVencimento, statusNoEnvio = null }) {
         const db = getBanco();
         return await db.collection(COLECAO).insertOne({ // retorna as infos de db na COLECAO
             usuarioId: new ObjectId(usuarioId),
@@ -18,8 +21,68 @@ class Notificacao {
             mensagem,
             dataVencimento,
             status: 'pendente',
-            criadaEm: new Date() 
+            criadaEm: new Date(),
+            ultimoEnvioEm: new Date(),
+            statusNoEnvio: statusNoEnvio
         });
+    }
+
+    // ========================================================
+    // MÉTODO: deveReenviar(notificacao, statusAtual, opcoes)
+    // PROPÓSITO: Decide se uma notificação já pendente deve gerar novo
+    // e-mail. Antes, a pendência bloqueava o envio para sempre: quem
+    // ignorava o primeiro e-mail nunca mais era lembrado.
+    // REGRA A (intervalo): reenvia quando passaram diasReenvio dias desde
+    //   o último envio.
+    // REGRA B (piora de status): reenvia quando o status atual é mais
+    //   grave que o status do último envio (alerta < urgente < atrasada),
+    //   mesmo dentro do intervalo.
+    // PARÂMETROS:
+    //   notificacao -> documento da coleção notificacoes
+    //   statusAtual -> status recalculado agora ('alerta'|'urgente'|'atrasada')
+    //   opcoes.diasReenvio -> intervalo em dias (padrão 7)
+    //   opcoes.agora -> data de referência, para teste
+    // RETORNO: { reenviar: boolean, motivo: string }
+    // LIDO POR: services/notificacaoService.js em notificarVeiculo()
+    // ========================================================
+    static deveReenviar(notificacao, statusAtual, { diasReenvio = 7, agora = new Date() } = {}) {
+        const PESO = { alerta: 1, urgente: 2, atrasada: 3 };
+
+        // Notificação antiga, criada antes deste campo existir: trata como
+        // nunca enviada, para o usuário voltar a receber lembrete.
+        if (!notificacao.ultimoEnvioEm) {
+            return { reenviar: true, motivo: 'sem registro de envio anterior' };
+        }
+
+        // REGRA B: piorou de status
+        const pesoAtual = PESO[statusAtual] || 0;
+        const pesoAnterior = PESO[notificacao.statusNoEnvio] || 0;
+
+        if (pesoAtual > pesoAnterior) {
+            return {
+                reenviar: true,
+                motivo: `status piorou de ${notificacao.statusNoEnvio || 'nenhum'} para ${statusAtual}`
+            };
+        }
+
+        // REGRA A: passou o intervalo
+        const dias = (agora.getTime() - new Date(notificacao.ultimoEnvioEm).getTime()) / 86400000;
+
+        if (dias >= diasReenvio) {
+            return { reenviar: true, motivo: `${Math.floor(dias)} dias desde o último envio` };
+        }
+
+        return { reenviar: false, motivo: `enviado há ${Math.floor(dias)} dia(s), sem piora de status` };
+    }
+
+    // Registra que um novo e-mail foi enviado para a notificação pendente.
+    // Chamado por notificacaoService.js depois de decidir o reenvio.
+    static async registrarEnvio(id, statusNoEnvio) {
+        const db = getBanco();
+        return await db.collection(COLECAO).updateOne(
+            { _id: new ObjectId(id) },
+            { $set: { ultimoEnvioEm: new Date(), statusNoEnvio } }
+        );
     }
 
     // Busca a notificação pendente de um veículo para um tipo de manutenção

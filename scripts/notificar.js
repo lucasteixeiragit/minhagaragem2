@@ -6,7 +6,9 @@
 // 08:00 de Brasília, sem precisar esperar o horário agendado.
 //
 // USO:
-//   npm run notificar
+//   npm run notificar            → respeita a deduplicação (igual ao cron)
+//   npm run notificar -- --forcar → reenvia tudo, mesmo com pendente
+//   npm run notificar -- --dias=3 → muda o intervalo da REGRA A
 //
 // LIGADO A:
 //   - src/js/services/notificacaoService.js → verificarManutencoesProximas()
@@ -15,7 +17,8 @@
 //     abrem e fecham a conexão com o MongoDB
 //   - src/js/server.js → cron.schedule('0 8 * * *', ...) chama a mesma
 //     função no agendamento diário
-//   - src/js/models/Notificacao.js → grava as notificações na coleção
+//   - src/js/models/Notificacao.js → grava as notificações na coleção e
+//     decide o reenvio em deveReenviar()
 //   - src/js/services/emailService.js → envia os e-mails das notificações
 // ============================================================
 
@@ -28,12 +31,28 @@ import { verificarManutencoesProximas } from '../src/js/services/notificacaoServ
 // espera o processo encerraria antes do SMTP concluir e o e-mail não sairia.
 const ESPERA_ENVIO_MS = 10000;
 
+// Lê --forcar e --dias=N da linha de comando.
+// Sem --forcar, o script se comporta como o cron: notificação pendente
+// bloqueia o envio até o intervalo ou a piora de status.
+function lerOpcoes() {
+    const args = process.argv.slice(2);
+    const forcar = args.includes('--forcar');
+    const diasArg = args.find(a => a.startsWith('--dias='));
+    const diasReenvio = diasArg ? Number(diasArg.split('=')[1]) : 7;
+
+    return {
+        forcar,
+        diasReenvio: Number.isFinite(diasReenvio) && diasReenvio > 0 ? diasReenvio : 7
+    };
+}
+
 async function executar() {
+    const opcoes = lerOpcoes();
     await conectarBanco();
 
     try {
-        console.log('🔔 Verificando manutenções próximas...');
-        await verificarManutencoesProximas();
+        console.log(`🔔 Verificando manutenções próximas... (forçar: ${opcoes.forcar ? 'sim' : 'não'}, reenvio a cada ${opcoes.diasReenvio} dias)`);
+        await verificarManutencoesProximas(opcoes);
         console.log('✅ Verificação concluída.');
 
         // Aguarda o envio dos e-mails disparados em segundo plano
