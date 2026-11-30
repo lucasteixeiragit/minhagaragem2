@@ -167,3 +167,72 @@ export function emailRedefinicaoSenha({ nome, link }) {
 
     return montarEmail({ titulo: 'Redefinição de senha', corpoHtml });
 }
+
+// ------------------------------------------------------------
+// emailNotificacaoManutencao({ nome, veiculo, manutencao, url })
+// E-mail de aviso de manutenção próxima, disparado pelo cron diário.
+// Antes existia apenas texto puro, sem logo e sem assinatura; agora usa
+// o mesmo layout dos e-mails de cadastro e de senha.
+// PARÂMETROS:
+//   nome      -> primeiro nome do dono do veículo
+//   veiculo   -> documento do veículo (apelido, marca, modelo, ano, placa)
+//   manutencao-> item de calcularProximasManutencoes(): nome, status,
+//                kmRestantes, intervaloKm, kmProximaManutencao
+//   url       -> link direto para a página do veículo
+// Usado por: services/notificacaoService.js em notificarVeiculo().
+// ------------------------------------------------------------
+export function emailNotificacaoManutencao({ nome, veiculo, manutencao, url }) {
+    // Rótulo e cor mudam com a urgência, para o dono entender o prazo
+    // sem precisar interpretar número de KM.
+    const rotulos = {
+        atrasada: { texto: 'Manutenção atrasada', cor: COR_MARCA },
+        urgente: { texto: 'Manutenção urgente', cor: '#b45309' },
+        alerta: { texto: 'Manutenção próxima', cor: '#1d4ed8' }
+    };
+    const rotulo = rotulos[manutencao.status] || rotulos.alerta;
+
+    // kmRestantes pode ser negativo quando já passou do ponto de troca
+    const restantes = Number(manutencao.kmRestantes) || 0;
+    const faltaTexto = restantes <= 0
+        ? `Vencida h&aacute; ${Math.abs(restantes).toLocaleString('pt-BR')} km`
+        : `Faltam ${restantes.toLocaleString('pt-BR')} km`;
+
+    const identificacao = [veiculo.marca, veiculo.modelo].filter(Boolean).join(' ');
+    const apelido = veiculo.apelido || identificacao || 'seu ve&iacute;culo';
+    const detalhes = [identificacao, veiculo.ano, veiculo.placa].filter(Boolean).join(' &middot; ');
+
+    const corpoHtml = `
+      <p style="margin:0 0 16px 0;font-family:${FONTE};font-size:15px;line-height:1.6;color:${COR_TEXTO};">Ol&aacute; ${nome},</p>
+      <p style="margin:0 0 20px 0;font-family:${FONTE};font-size:15px;line-height:1.6;color:${COR_SUAVE};">A manuten&ccedil;&atilde;o abaixo est&aacute; chegando na data de troca do <strong style="color:${COR_TEXTO};">${apelido}</strong>.</p>
+
+      <table role="presentation" cellpadding="0" cellspacing="0" border="0" width="100%" style="border-collapse:collapse;">
+        <tr>
+          <td style="background:${COR_FUNDO};border:1px solid ${COR_LINHA};border-left:4px solid ${rotulo.cor};border-radius:8px;padding:18px 20px;">
+            <div style="font-family:${FONTE};font-size:11px;letter-spacing:0.14em;text-transform:uppercase;color:${rotulo.cor};line-height:1.4;">${rotulo.texto}</div>
+            <div style="font-family:${FONTE};font-size:18px;font-weight:bold;color:${COR_TEXTO};line-height:1.4;padding-top:6px;">${manutencao.nome}</div>
+            <div style="font-family:${FONTE};font-size:14px;color:${COR_SUAVE};line-height:1.6;padding-top:6px;">${faltaTexto}</div>
+          </td>
+        </tr>
+      </table>
+
+      <table role="presentation" cellpadding="0" cellspacing="0" border="0" width="100%" style="border-collapse:collapse;margin-top:20px;">
+        <tr>
+          <td style="font-family:${FONTE};font-size:13px;color:${COR_SUAVE};line-height:1.8;">
+            <strong style="color:${COR_TEXTO};">Ve&iacute;culo:</strong> ${detalhes || apelido}<br>
+            <strong style="color:${COR_TEXTO};">Intervalo de f&aacute;brica:</strong> a cada ${Number(manutencao.intervaloKm).toLocaleString('pt-BR')} km
+          </td>
+        </tr>
+      </table>
+
+      <table role="presentation" cellpadding="0" cellspacing="0" border="0" style="border-collapse:collapse;margin-top:24px;">
+        <tr>
+          <td align="center" style="background:${COR_MARCA};border-radius:6px;">
+            <a href="${url}" style="display:inline-block;padding:13px 26px;font-family:${FONTE};font-size:15px;font-weight:bold;color:#ffffff;text-decoration:none;">Ver no Minha Garagem</a>
+          </td>
+        </tr>
+      </table>
+
+      <p style="margin:20px 0 0 0;font-family:${FONTE};font-size:13px;line-height:1.6;color:${COR_SUAVE};">Ao concluir o servi&ccedil;o, registre a data, o KM e o custo na p&aacute;gina do ve&iacute;culo. Assim o pr&oacute;ximo aviso j&aacute; sai com a data certa.</p>`;
+
+    return montarEmail({ titulo: 'Manutenção próxima', corpoHtml });
+}

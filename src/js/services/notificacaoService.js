@@ -6,6 +6,7 @@ import Veiculo from '../models/Veiculo.js';
 import Usuario from '../models/Usuario.js';
 import Notificacao from '../models/Notificacao.js';
 import { enviarEmail } from './emailService.js';
+import { emailNotificacaoManutencao } from './emailTemplates.js';
 import { calcularProximasManutencoes } from '../manutencao-utils.js';
 
 // Estima a data em que o veículo deve atingir o KM da próxima manutenção
@@ -53,10 +54,21 @@ async function notificarVeiculo(veiculo) {
 
         // O email é disparado sem await: a notificação já está salva e o envio
         // pode levar minutos, então não deve travar a verificação dos demais veículos
+        // O html vem de emailTemplates.js, o mesmo layout dos e-mails de
+        // cadastro e de senha; o texto puro fica como alternativa para
+        // clientes que bloqueiam HTML.
+        const urlVeiculo = `${process.env.APP_URL || 'https://minhagaragem.net'}/veiculo-detalhes.html?id=${veiculo._id}`;
+
         enviarEmail({
             para: dono.email,
             assunto: `🔧 Manutenção próxima: ${manutencao.nome}`,
-            texto: `Olá ${dono.nome}, a manutenção ${manutencao.nome} do veículo ${veiculo.apelido || veiculo.modelo} está próxima.`
+            texto: `Olá ${dono.nome}, a manutenção ${manutencao.nome} do veículo ${veiculo.apelido || veiculo.modelo} está próxima. Acesse ${urlVeiculo} para mais detalhes.`,
+            html: emailNotificacaoManutencao({
+                nome: dono.nome,
+                veiculo,
+                manutencao,
+                url: urlVeiculo
+            })
         }).catch(erro => {
             console.error(`❌ Falha ao enviar email para ${dono.email}:`, erro.message);
         });
