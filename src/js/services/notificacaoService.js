@@ -74,6 +74,15 @@ async function notificarVeiculo(veiculo, opcoes = {}) {
             await Notificacao.registrarEnvio(pendente._id, manutencao.status);
         }
 
+        // Preferência do dono: a caixinha "E-mail" na tela do veículo grava
+        // notificarEmail no intervalo. Quando false, a notificação no site
+        // já foi criada acima e o e-mail é apenas omitido.
+        // LIDO DE: manutencao-utils.js (calcularProximasManutencoes).
+        if (manutencao.notificarEmail === false) {
+            console.log(`· ${manutencao.nome}: e-mail desativado pelo usuário`);
+            continue;
+        }
+
         // O email é disparado sem await: a notificação já está salva e o envio
         // pode levar minutos, então não deve travar a verificação dos demais veículos
         // O html vem de emailTemplates.js, o mesmo layout dos e-mails de

@@ -40,6 +40,14 @@ if(!veiculoId) {
 let veiculoAtual = null;
 let intervalosAtuais = {}; // armazena os intervalos que estao sendo editados
 
+// Quantos cards ficam visíveis antes de clicar em "Mostrar mais".
+// Declarado aqui, no topo, porque renderizarIntervalos() é chamada antes
+// da posição original destas constantes e cairia em zona morta temporal.
+const LIMITE_INTERVALOS_VISIVEIS = 3;
+
+// Controla se a lista está expandida na tela de edição
+let intervalosExpandidos = false;
+
 const form = document.getElementById('formEditarVeiculo');
 const containerIntervalos = document.getElementById('intervalosManutencoesContainer');
 
@@ -181,13 +189,28 @@ function renderizarIntervalos() {
         return;
     }
 
-    containerIntervalos.innerHTML = intervalos.map(
+    // Mostra só os primeiros cards até o usuário pedir a lista completa
+    const visiveis = intervalosExpandidos ? intervalos : intervalos.slice(0, LIMITE_INTERVALOS_VISIVEIS);
+    const ocultos = intervalos.length - visiveis.length;
+
+    const cards = visiveis.map(
         ([chave, intervalo]) => `
             <div class="intervalo__card">
                 <div class="intervalo__header">
                     <h3 class="intervalo__titulo">
                         ${intervalo.nome || chave}
                     </h3>
+                    <div class="intervalo__acoes">
+                        <label class="intervalo__email" title="Receber aviso por e-mail">
+                            <input
+                                type="checkbox"
+                                data-chave="${chave}"
+                                data-campo="notificarEmail"
+                                ${intervalo.notificarEmail !== false ? 'checked' : ''}
+                            >
+                            <span>E-mail</span>
+                        </label>
+                    </div>
                 </div>
 
                 <div class="form__row">
@@ -237,8 +260,39 @@ function renderizarIntervalos() {
         `
     ).join('');
 
+    // Botão de expandir/recolher, só quando há mais itens do que o limite
+    const botaoMais = intervalos.length > LIMITE_INTERVALOS_VISIVEIS
+        ? `<button type="button" class="btn__mostrar__mais" id="btnMostrarMais">
+               ${intervalosExpandidos ? 'Mostrar menos' : `Mostrar mais (${ocultos} restantes)`}
+           </button>`
+        : '';
+
+    // Formulário de manutenção personalizada: fica salva apenas neste veículo
+    const adicionar = `
+        <div class="intervalo__adicionar">
+            <h4 class="intervalo__adicionar__titulo">Adicionar manutenção</h4>
+            <p class="form__helper">A manutenção criada aqui vale só para este veículo.</p>
+            <div class="form__row">
+                <div class="form__field">
+                    <label class="form__label" for="novaManutencaoNome">NOME</label>
+                    <input class="form__input" type="text" id="novaManutencaoNome" placeholder="Ex.: Troca de correia">
+                </div>
+                <div class="form__field">
+                    <label class="form__label" for="novaManutencaoKm">INTERVALO (KM)</label>
+                    <input class="form__input" type="number" id="novaManutencaoKm" min="1">
+                </div>
+                <div class="form__field">
+                    <label class="form__label" for="novaManutencaoMeses">OU A CADA (MESES)</label>
+                    <input class="form__input" type="number" id="novaManutencaoMeses" min="1">
+                </div>
+            </div>
+            <button type="button" class="btn__adicionar__intervalo" id="btnAdicionarIntervalo">Adicionar manutenção</button>
+        </div>`;
+
+    containerIntervalos.innerHTML = cards + botaoMais + adicionar;
+
     containerIntervalos
-        .querySelectorAll('[data-chave]')
+        .querySelectorAll('[data-chave]:not([type="checkbox"])')
         .forEach(input => {
             input.addEventListener('input', event => {
                 const chave = event.target.dataset.chave;
@@ -250,6 +304,48 @@ function renderizarIntervalos() {
                         : Number(event.target.value);
             });
         });
+
+    // Caixinha de e-mail: grava a preferência no próprio intervalo
+    containerIntervalos
+        .querySelectorAll('input[type="checkbox"][data-chave]')
+        .forEach(caixa => {
+            caixa.addEventListener('change', event => {
+                const chave = event.target.dataset.chave;
+                intervalosAtuais[chave].notificarEmail = event.target.checked;
+            });
+        });
+
+    const btnMais = document.getElementById('btnMostrarMais');
+    if (btnMais) {
+        btnMais.addEventListener('click', () => {
+            intervalosExpandidos = !intervalosExpandidos;
+            renderizarIntervalos();
+        });
+    }
+
+    document.getElementById('btnAdicionarIntervalo').addEventListener('click', () => {
+        const nome = document.getElementById('novaManutencaoNome').value.trim();
+        const km = Number(document.getElementById('novaManutencaoKm').value);
+        const meses = Number(document.getElementById('novaManutencaoMeses').value);
+
+        if (!nome || !km || km <= 0) {
+            alert('Informe o nome e um intervalo em KM maior que zero.');
+            return;
+        }
+
+        // Chave própria para não colidir com as do catálogo do fabricante
+        const chave = `personalizado_${Date.now()}`;
+        intervalosAtuais[chave] = {
+            nome,
+            intervaloKm: km,
+            intervaloMeses: meses > 0 ? meses : 12,
+            descricao: nome,
+            notificarEmail: true,
+            personalizado: true
+        };
+
+        renderizarIntervalos();
+    });
 }
 
     async function carregarIntervalosDoManual() {

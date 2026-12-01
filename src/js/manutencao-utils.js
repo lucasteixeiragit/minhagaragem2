@@ -139,6 +139,10 @@ function calcularProximasManutencoes(veiculo, dataReferencia = new Date()) {
             percentualCompleto: Math.min(100, Math.max(0, percentualCompleto)),
             status,               // 'ok', 'alerta', 'urgente', 'atrasada'
             urgencia,             // 0, 1, 2, 3 (para ordenação)
+            // Preferência do dono do veículo: quando false, a manutenção
+            // continua gerando notificação no site, mas não dispara e-mail.
+            // LIDO POR: services/notificacaoService.js (notificarVeiculo).
+            notificarEmail: manutencao.notificarEmail !== false,
             ultimaManutencao      // Objeto da última manutenção (ou null)
         });
     });

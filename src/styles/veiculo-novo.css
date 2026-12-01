@@ -163,6 +163,87 @@
     border-color: oklch(0.5 0.1 25);
 }
 
+/* Agrupa a caixinha de e-mail e o botão de remover no cabeçalho do card */
+.intervalo__acoes {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+}
+
+/* Caixinha que liga e desliga o aviso por e-mail daquela manutenção */
+.intervalo__email {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    cursor: pointer;
+    color: oklch(0.62 0.02 265);
+    font-family: "Inter", sans-serif;
+    font-size: 0.78rem;
+    user-select: none;
+}
+
+.intervalo__email input[type="checkbox"] {
+    width: 16px;
+    height: 16px;
+    accent-color: oklch(0.62 0.22 25);
+    cursor: pointer;
+}
+
+/* Botão que revela os cards além dos três primeiros */
+.btn__mostrar__mais {
+    width: 100%;
+    padding: 10px;
+    margin-bottom: 12px;
+    background: transparent;
+    border: 1px dashed oklch(0.3 0.02 265);
+    border-radius: 6px;
+    color: oklch(0.7 0.02 265);
+    font-family: "Inter", sans-serif;
+    font-size: 0.82rem;
+    cursor: pointer;
+}
+
+.btn__mostrar__mais:hover {
+    background: oklch(0.15 0.01 265);
+    border-color: oklch(0.62 0.22 25);
+    color: oklch(0.85 0.02 265);
+}
+
+/* Bloco de criação de manutenção personalizada do veículo */
+.intervalo__adicionar {
+    box-sizing: border-box;
+    margin-top: 20px;
+    padding: 16px;
+    border: 1px dashed oklch(0.3 0.02 265);
+    border-radius: 6px;
+}
+
+.intervalo__adicionar__titulo {
+    color: oklch(0.85 0.02 265);
+    font-family: "Inter", sans-serif;
+    font-weight: 600;
+    font-size: 0.9rem;
+    margin-bottom: 4px;
+}
+
+.btn__adicionar__intervalo {
+    margin-top: 12px;
+    padding: 10px 18px;
+    background: transparent;
+    border: 1px solid oklch(0.62 0.22 25);
+    border-radius: 6px;
+    color: oklch(0.62 0.22 25);
+    font-family: "Inter", sans-serif;
+    font-size: 0.82rem;
+    font-weight: 600;
+    cursor: pointer;
+}
+
+.btn__adicionar__intervalo:hover {
+    background: oklch(0.62 0.22 25);
+    color: #ffffff;
+}
+
 .alertas__resumo {
     margin-bottom: 32px;
     padding: 20px;
