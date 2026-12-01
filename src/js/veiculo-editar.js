@@ -177,6 +177,62 @@ document.getElementById('kmAtual').addEventListener('input', () => {
 // descrição;
 // nome exibido.
 // O nome do intervalo não precisa ser alterado, pois ele é usado para encontrar a manutenção correspondente.
+// Formulário de manutenção personalizada, reutilizado nos dois estados
+// (lista vazia e lista carregada). A manutenção fica salva apenas neste
+// veículo, dentro de intervalosManutencoesPreventivas.
+function htmlAdicionarManutencao() {
+    return `
+        <div class="intervalo__adicionar">
+            <h4 class="intervalo__adicionar__titulo">Adicionar manutenção</h4>
+            <p class="form__helper">A manutenção criada aqui vale só para este veículo.</p>
+            <div class="form__row">
+                <div class="form__field">
+                    <label class="form__label" for="novaManutencaoNome">NOME</label>
+                    <input class="form__input" type="text" id="novaManutencaoNome" placeholder="Ex.: Troca de correia">
+                </div>
+                <div class="form__field">
+                    <label class="form__label" for="novaManutencaoKm">INTERVALO (KM)</label>
+                    <input class="form__input" type="number" id="novaManutencaoKm" min="1">
+                </div>
+                <div class="form__field">
+                    <label class="form__label" for="novaManutencaoMeses">OU A CADA (MESES)</label>
+                    <input class="form__input" type="number" id="novaManutencaoMeses" min="1">
+                </div>
+            </div>
+            <button type="button" class="btn__adicionar__intervalo" id="btnAdicionarIntervalo">Adicionar manutenção</button>
+        </div>`;
+}
+
+// Liga o botão do formulário. Chamado nos dois caminhos de renderizarIntervalos.
+function ligarAdicionarManutencao() {
+    const btn = document.getElementById('btnAdicionarIntervalo');
+    if (!btn) return;
+
+    btn.addEventListener('click', () => {
+        const nome = document.getElementById('novaManutencaoNome').value.trim();
+        const km = Number(document.getElementById('novaManutencaoKm').value);
+        const meses = Number(document.getElementById('novaManutencaoMeses').value);
+
+        if (!nome || !km || km <= 0) {
+            alert('Informe o nome e um intervalo em KM maior que zero.');
+            return;
+        }
+
+        // Chave própria para não colidir com as do catálogo do fabricante
+        const chave = `personalizado_${Date.now()}`;
+        intervalosAtuais[chave] = {
+            nome,
+            intervaloKm: km,
+            intervaloMeses: meses > 0 ? meses : 12,
+            descricao: nome,
+            notificarEmail: true,
+            personalizado: true
+        };
+
+        renderizarIntervalos();
+    });
+}
+
 function renderizarIntervalos() {
     const intervalos = Object.entries(intervalosAtuais);
 
@@ -185,7 +241,8 @@ function renderizarIntervalos() {
             <p class="form__helper">
                 Nenhum intervalo configurado para este veículo.
             </p>
-        `;
+        ` + htmlAdicionarManutencao();
+        ligarAdicionarManutencao();
         return;
     }
 
@@ -210,6 +267,12 @@ function renderizarIntervalos() {
                             >
                             <span>E-mail</span>
                         </label>
+                        <button
+                            type="button"
+                            class="btn__remover__intervalo"
+                            data-chave="${chave}"
+                            title="Excluir esta manutenção"
+                        >×</button>
                     </div>
                 </div>
 
@@ -267,27 +330,8 @@ function renderizarIntervalos() {
            </button>`
         : '';
 
-    // Formulário de manutenção personalizada: fica salva apenas neste veículo
-    const adicionar = `
-        <div class="intervalo__adicionar">
-            <h4 class="intervalo__adicionar__titulo">Adicionar manutenção</h4>
-            <p class="form__helper">A manutenção criada aqui vale só para este veículo.</p>
-            <div class="form__row">
-                <div class="form__field">
-                    <label class="form__label" for="novaManutencaoNome">NOME</label>
-                    <input class="form__input" type="text" id="novaManutencaoNome" placeholder="Ex.: Troca de correia">
-                </div>
-                <div class="form__field">
-                    <label class="form__label" for="novaManutencaoKm">INTERVALO (KM)</label>
-                    <input class="form__input" type="number" id="novaManutencaoKm" min="1">
-                </div>
-                <div class="form__field">
-                    <label class="form__label" for="novaManutencaoMeses">OU A CADA (MESES)</label>
-                    <input class="form__input" type="number" id="novaManutencaoMeses" min="1">
-                </div>
-            </div>
-            <button type="button" class="btn__adicionar__intervalo" id="btnAdicionarIntervalo">Adicionar manutenção</button>
-        </div>`;
+        // Formulário de manutenção personalizada, reaproveitado do helper acima
+    const adicionar = htmlAdicionarManutencao();
 
     containerIntervalos.innerHTML = cards + botaoMais + adicionar;
 
@@ -315,6 +359,19 @@ function renderizarIntervalos() {
             });
         });
 
+    // Botão × do card: exclui o intervalo do objeto em memória. A remoção
+    // só chega ao banco quando o formulário é salvo, porque o PUT envia
+    // intervalosAtuais inteiro. LIDO POR: salvar() desta mesma página.
+    containerIntervalos
+        .querySelectorAll('.btn__remover__intervalo')
+        .forEach(botao => {
+            botao.addEventListener('click', event => {
+                const chave = event.currentTarget.dataset.chave;
+                delete intervalosAtuais[chave];
+                renderizarIntervalos();
+            });
+        });
+
     const btnMais = document.getElementById('btnMostrarMais');
     if (btnMais) {
         btnMais.addEventListener('click', () => {
@@ -323,29 +380,7 @@ function renderizarIntervalos() {
         });
     }
 
-    document.getElementById('btnAdicionarIntervalo').addEventListener('click', () => {
-        const nome = document.getElementById('novaManutencaoNome').value.trim();
-        const km = Number(document.getElementById('novaManutencaoKm').value);
-        const meses = Number(document.getElementById('novaManutencaoMeses').value);
-
-        if (!nome || !km || km <= 0) {
-            alert('Informe o nome e um intervalo em KM maior que zero.');
-            return;
-        }
-
-        // Chave própria para não colidir com as do catálogo do fabricante
-        const chave = `personalizado_${Date.now()}`;
-        intervalosAtuais[chave] = {
-            nome,
-            intervaloKm: km,
-            intervaloMeses: meses > 0 ? meses : 12,
-            descricao: nome,
-            notificarEmail: true,
-            personalizado: true
-        };
-
-        renderizarIntervalos();
-    });
+    ligarAdicionarManutencao();
 }
 
     async function carregarIntervalosDoManual() {

@@ -363,7 +363,7 @@ function renderizarIntervalos() {
 
     container.querySelectorAll('.btn__remover__intervalo').forEach(btn => {
         btn.addEventListener('click', (e) => {
-            const key = e.target.dataset.key;
+            const key = e.currentTarget.dataset.key;
             delete intervalosManutencoesAtual[key];
             renderizarIntervalos();
         });
